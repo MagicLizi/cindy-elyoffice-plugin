@@ -1,8 +1,8 @@
 {
   "upstreamRepo": "ely-open-source/elyoffice",
-  "lastHandledTag": "v0.1.17",
-  "lastHandledPublishedAt": null,
-  "lastPluginVersion": "0.3.5",
-  "lastDecision": "baseline",
-  "notes": "Initial baseline aligned with ElyOffice v0.1.17 (plugin v0.3.5)."
+  "lastHandledTag": "v0.1.18",
+  "lastHandledPublishedAt": "2026-11-27T10:35:03Z",
+  "lastPluginVersion": "0.4.0",
+  "lastDecision": "updated",
+  "notes": "ElyOffice v0.1.18: existing CLI calls (text/cell docs|get|replace|set|save), JSON docs/save output, exit code 3 and signed manifests/asset names verified compatible. Added append_text (ely-doc/ely-mark text append) and export_document (shared export verb), gated on ElyOffice >= 0.1.18; long text passed via stdin. Plugin 0.4.0."
 }

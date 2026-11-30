@@ -19,6 +19,8 @@
 - 「把每页幻灯片上的日期都改成 2026 年。」
 - 「在 ElyOffice 里新建一个 11 月预算表，分概览、支出预算、收支明细三张表，把示例数据填进去。」
 - 「写一份会议纪要的 Word，在 ElyOffice 里打开给我看。」
+- 「在这份文档末尾加一个「下一步」标题和三条待办。」
+- 「把这份报告导出成 PDF。」
 - 「把刚才做好的表格复制到桌面，用 ElyOffice 打开，我接着改。」
 
 不提 ElyOffice 也可以：只要是做或改 Word、Excel、PPT、Markdown，比如「做个本月开销统计表」，Cindy 会默认用 ElyOffice 完成并打开给你。需要排版、配色这类 ElyOffice 暂时没开放给 AI 的格式时，Cindy 先用其他工具生成文件，再在 ElyOffice 里打开。
@@ -52,15 +54,17 @@ ElyOffice 装好后约占 1 GB，并会在开机时启动文档引擎，让打�
 | `replace_text` | 替换 Word、PPT 或 Markdown 里的文字（Markdown 可跨行） |
 | `read_cells` / `write_cells` | 读写 Excel 单元格或区域，支持公式 |
 | `write_table` | 从一格起整片写入表头和多行数据，并检查公式结果 |
+| `append_text` | 在 Word 末尾追加段落（可设成标题），或在 Markdown 末尾追加内容（需 ElyOffice 0.1.18+） |
+| `export_document` | 把 Word、Excel、PPT、Markdown 另存为 PDF 等格式，不经你同意不覆盖已有文件（需 ElyOffice 0.1.18+） |
 | `save_document` | 保存文件，只在你要求时使用 |
 
 AI 的完整使用流程、保存规则和错误处理写在随包手册里（`manual/guide`）。
 
-**能力边界**：ElyOffice 窗口里几乎什么都能做，但它开放给外部程序的命令行只有读写文字、单元格和保存，插件用到的就是这部分的全部能力。所以文档打开后，AI 只能改文字和单元格；改格式、增删段落、工作表、表格行或幻灯片这些，ElyOffice 本身能做，只是还没开放给 AI，可以在窗口里手动做。AI 也读不到脚注、批注、文本框和演讲者备注。新建时要一次给全工作表、段落和幻灯片。需要排版和配色的文档，可以先用其他工具做好，再让插件复制一份用 ElyOffice 打开。PDF 只能查看。插件只能处理它所在这台电脑上的文件。
+**能力边界**：ElyOffice 窗口里几乎什么都能做。插件经 ElyOffice 的命令行操作，目前接入了读写文字和单元格、在 Word 和 Markdown 末尾追加内容、导出和保存。所以文档打开后，AI 能改文字和单元格、在 Word 或 Markdown 末尾续写；改格式、在中间插入或删除段落、增删工作表、表格行或幻灯片这些，ElyOffice 本身能做，只是插件还没开放给 AI，可以在窗口里手动做。AI 也读不到脚注、批注、文本框和演讲者备注。新建时要一次给全工作表和幻灯片。需要排版和配色的文档，可以先用其他工具做好，再让插件复制一份用 ElyOffice 打开。PDF 只能查看。插件只能处理它所在这台电脑上的文件。
 
 ## 权限
 
-- **运行本机程序**（Node 后台）：检测 ElyOffice、运行它的安装程序，调用 `ely-doc` / `ely-table` / `ely-show` / `ely-mark` 命令行，以及在你或 AI 指定的位置新建文件（不会覆盖已有文件）。
+- **运行本机程序**（Node 后台）：检测 ElyOffice、运行它的安装程序，调用 `ely-doc` / `ely-table` / `ely-show` / `ely-mark` 命令行，以及在你或 AI 指定的位置新建文件、导出副本（不经你同意不会覆盖已有文件）。
 - **网络**：`github.com` 和 GitHub 的发布下载域名，用于检查版本、下载 ElyOffice；`api.github.com` 只在旧版 Cindy 上用来读取安装包大小。
 - **通知**：安装完成时提醒你。
 

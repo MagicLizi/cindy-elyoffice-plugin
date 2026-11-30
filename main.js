@@ -711,6 +711,8 @@ var TOOL_METHODS = {
   write_cells: 'cells/write',
   write_table: 'cells/write-table',
   save_document: 'doc/save',
+  append_text: 'doc/append',
+  export_document: 'doc/export',
 };
 
 function toolParams(tool, args) {
@@ -733,6 +735,8 @@ function toolParams(tool, args) {
   if (tool === 'read_cells') return { path: a.path, addresses: a.addresses };
   if (tool === 'write_cells') return { path: a.path, cells: a.cells };
   if (tool === 'write_table') return { path: a.path, start: a.start, rows: a.rows };
+  if (tool === 'append_text') return { path: a.path, text: a.text, style: a.style };
+  if (tool === 'export_document') return { path: a.path, target: a.target, format: a.format, overwrite: a.overwrite === true };
   return { path: a.path };
 }
 
@@ -770,6 +774,7 @@ async function handleToolCall(msg) {
     if (!r.installed) r.hint = '还没有安装 ElyOffice：请用户打开「插件 → ElyOffice」设置页一键安装。';
   }
   var modified = (msg.tool === 'replace_text' && r.totalReplaced > 0) || msg.tool === 'write_cells' ||
+    (msg.tool === 'append_text' && r.appended === true) ||
     (msg.tool === 'write_table' && r.written > 0);
   if (modified) {
     var kv = await readKv();

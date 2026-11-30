@@ -14,8 +14,8 @@
     "en": "locales/en.json",
     "zh-CN": "locales/zh-CN.json"
   },
-  "version": "0.3.5",
-  "releaseNotes": "Since 0.3.4: ready for the next ElyOffice release. Its command line reports open files and saved files in a new format; the plugin now reads both the current and the new format, so finding open documents, reading, editing and saving keep working after ElyOffice updates. When ElyOffice is closed, the plugin also recognizes the new way the next release reports it and asks you to reopen the file. Nothing changes with ElyOffice 0.1.17. 相较 0.3.4：提前适配 ElyOffice 下一版。下一版的命令行会用新格式报告已打开的文件和保存结果，插件现在新旧两种格式都认，ElyOffice 自动更新后，查找已打开的文档、读取、修改和保存都照常可用；ElyOffice 被关掉时，也能认出下一版的新提示方式，提醒你重新打开文件。使用 ElyOffice 0.1.17 时没有任何变化。",
+  "version": "0.4.0",
+  "releaseNotes": "Since 0.3.5: works with ElyOffice 0.1.18 and uses its new command line. New export_document tool: the AI can save a copy of an open Word, Excel, PowerPoint or Markdown file as PDF or another format (Word: PDF, DOCX, ODT, RTF, TXT, EPUB, Markdown; Excel: XLSX, ODS, PDF, CSV, TSV; PowerPoint: PPTX, ODP, PDF; Markdown: HTML, PDF, TXT) without touching the original, and never overwrites an existing file unless you agree. New append_text tool: the AI can add paragraphs, including headings, to the end of a Word document, or add text to the end of a Markdown file, right in the ElyOffice window, undone with one Ctrl+Z. Both need ElyOffice 0.1.18 or later; with an older ElyOffice the plugin asks you to update it in the plugin settings. Long text is passed to ElyOffice without hitting the Windows command-line length limit. Everything that worked before keeps working with ElyOffice 0.1.17 and 0.1.18. 相较 0.3.5：适配 ElyOffice 0.1.18 并用上它新的命令行。新增 export_document 工具：AI 可以把打开的 Word、Excel、PPT、Markdown 另存为 PDF 或其它格式（Word：PDF、DOCX、ODT、RTF、TXT、EPUB、Markdown；Excel：XLSX、ODS、PDF、CSV、TSV；PPT：PPTX、ODP、PDF；Markdown：HTML、PDF、TXT），原文件不变，目标文件已存在时不经你同意不会覆盖。新增 append_text 工具：AI 可以直接在 ElyOffice 窗口里给 Word 末尾追加段落（可设成标题），或给 Markdown 末尾追加内容，按一次 Ctrl+Z 即可撤销。这两项需要 ElyOffice 0.1.18 或更新版本，版本较旧时插件会提示你在插件设置页更新。较长的文字也能交给 ElyOffice，不受 Windows 命令行长度限制。原有功能在 ElyOffice 0.1.17 和 0.1.18 上照常可用。",
   "entry": "main.js",
   "launch": "on-demand",
   "command": "ElyOffice",
@@ -83,7 +83,7 @@
       {
         "dir": "manual/guide",
         "name": "guide",
-        "description": "用 ElyOffice 新建和读改 Word、Excel、PPT、Markdown 的完整流程：何时默认使用本插件、怎样新建、带格式的文档怎么办、保存规则、做不到的事与替代办法、常见错误处理"
+        "description": "用 ElyOffice 新建和读改 Word、Excel、PPT、Markdown 的完整流程：何时默认使用本插件、怎样新建、追加段落、导出 PDF 等格式、带格式的文档怎么办、保存规则、做不到的事与替代办法、常见错误处理"
       }
     ]
   },
@@ -118,7 +118,7 @@
     },
     {
       "name": "create_document",
-      "description": "在这台电脑上新建 Word（.docx）、Excel（.xlsx）、PPT（.pptx）或 Markdown（.md）文件并用 ElyOffice 打开，之后用本插件其他工具接着读改。会在磁盘上写一个新文件；同名文件已存在时返回 FILE_EXISTS，绝不覆盖。ElyOffice 打开后不能再增加工作表、段落或幻灯片，所以结构要在新建时一次给全：Excel 用 sheets 列出全部工作表，Word 用 paragraphs 给出全部段落，PPT 用 slides 给出每页文字，Markdown 用 text。需要排版、配色、图表等格式时，先用其他文档工具生成文件，再把它的路径传给 from：插件复制一份到 path 后打开（扩展名须一致）。返回新文件路径、opened（是否已在 ElyOffice 里打开，false 时看 openError）以及 Excel 的工作表名 sheets。",
+      "description": "在这台电脑上新建 Word（.docx）、Excel（.xlsx）、PPT（.pptx）或 Markdown（.md）文件并用 ElyOffice 打开，之后用本插件其他工具接着读改。会在磁盘上写一个新文件；同名文件已存在时返回 FILE_EXISTS，绝不覆盖。ElyOffice 打开后不能再增加工作表或幻灯片（Word 只能用 append_text 在末尾续写段落），所以结构尽量在新建时一次给全：Excel 用 sheets 列出全部工作表，Word 用 paragraphs 给出全部段落，PPT 用 slides 给出每页文字，Markdown 用 text。需要排版、配色、图表等格式时，先用其他文档工具生成文件，再把它的路径传给 from：插件复制一份到 path 后打开（扩展名须一致）。返回新文件路径、opened（是否已在 ElyOffice 里打开，false 时看 openError）以及 Excel 的工作表名 sheets。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -143,7 +143,7 @@
           "paragraphs": {
             "type": "array",
             "maxItems": 5000,
-            "description": "仅 Word：按顺序给出全部段落。之后只能用 replace_text 改已有文字，不能再加段落",
+            "description": "仅 Word：按顺序给出全部段落。之后可用 replace_text 改已有文字，用 append_text 在末尾续写段落",
             "items": {
               "anyOf": [
                 {
@@ -231,7 +231,7 @@
     },
     {
       "name": "replace_text",
-      "description": "在 ElyOffice 里打开的 Word、PPT 或 Markdown 中替换文字，改动立即显示在用户的窗口里，每次替换都能在 ElyOffice 里按 Ctrl+Z 撤销。逐字匹配、区分大小写，会替换全部匹配处；Word、PPT 不能跨段，Markdown 可以跨行。文件没开着时会先打开。Word、PPT 只能改文字内容，不能改格式、增删段落或幻灯片；Markdown 改原文即可增删内容。返回每项的 replaced（替换了几处，0 表示没找到）以及 saved（是否已保存，由用户的「AI 改完自动保存」设置决定；saved 为 false 时要提醒用户检查后保存）。",
+      "description": "在 ElyOffice 里打开的 Word、PPT 或 Markdown 中替换文字，改动立即显示在用户的窗口里，每次替换都能在 ElyOffice 里按 Ctrl+Z 撤销。逐字匹配、区分大小写，会替换全部匹配处；Word、PPT 不能跨段，Markdown 可以跨行。文件没开着时会先打开。Word、PPT 只能改文字内容，不能改格式或增删幻灯片；Word 要在末尾加段落用 append_text；Markdown 改原文即可增删内容。返回每项的 replaced（替换了几处，0 表示没找到）以及 saved（是否已保存，由用户的「AI 改完自动保存」设置决定；saved 为 false 时要提醒用户检查后保存）。",
       "parameters": {
         "type": "object",
         "properties": {
@@ -378,6 +378,59 @@
           "path",
           "start",
           "rows"
+        ]
+      }
+    },
+    {
+      "name": "append_text",
+      "description": "在 ElyOffice 里打开的 Word 或 Markdown 末尾追加内容，改动立即显示在用户的窗口里，整次追加在 ElyOffice 里按一次 Ctrl+Z 就能撤销。Word 里 text 的每一行成为一个新段落，可用 style 设成标题；Markdown 在末尾另起一行加上原文（标题等直接用 Markdown 语法写）。文件没开着时会先打开。需要 ElyOffice 0.1.18 或更新版本，旧版返回 ELYOFFICE_TOO_OLD。PPT 不支持。返回 lines（追加了几行）以及 saved（是否已保存，由用户的「AI 改完自动保存」设置决定；saved 为 false 时要提醒用户检查后保存）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Word 或 Markdown 文件在这台电脑上的绝对路径"
+          },
+          "text": {
+            "type": "string",
+            "description": "要追加的文字；Word 每行成为一个段落"
+          },
+          "style": {
+            "type": "string",
+            "description": "仅 Word：这次追加的段落样式，title、heading1、heading2、heading3、body，或 ElyDoc 里的英文样式名（如 Heading 4、List Bullet）；不传为正文。Markdown 不要传"
+          }
+        },
+        "required": [
+          "path",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "export_document",
+      "description": "用 ElyOffice 把 Word、Excel、PPT 或 Markdown 另存一份为其它格式，例如导出 PDF；原文件和窗口都不变，导出的是窗口里当前的内容（包括还没保存的改动）。可选格式：Word 为 pdf、docx、odt、rtf、txt、epub、md；Excel 为 xlsx、ods、pdf、csv、tsv（csv、tsv 只含当前工作表）；PPT 为 pptx、odp、pdf；Markdown 为 html、pdf、txt。文件没开着时会先打开。目标文件已存在时返回 FILE_EXISTS，不覆盖，除非用户同意后传 overwrite。需要 ElyOffice 0.1.18 或更新版本，旧版返回 ELYOFFICE_TOO_OLD。返回 exportedTo（导出文件的完整路径）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "要导出的 Word、Excel、PPT 或 Markdown 文件在这台电脑上的绝对路径"
+          },
+          "format": {
+            "type": "string",
+            "description": "导出格式（扩展名），如 pdf、docx、csv；只给 format 时导出到原文件旁边、同名换扩展名"
+          },
+          "target": {
+            "type": "string",
+            "description": "导出文件的完整路径，或只给文件名（放在原文件旁边）；扩展名决定格式。用户指定了位置或文件名时才传"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "为 true 时覆盖已存在的目标文件。仅在用户明确同意覆盖时传"
+          }
+        },
+        "required": [
+          "path"
         ]
       }
     },

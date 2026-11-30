@@ -104,9 +104,9 @@ function childEnv() {
   return childEnvCache;
 }
 
-function run(file, args, { timeoutMs = 60000 } = {}) {
+function run(file, args, { timeoutMs = 60000, input } = {}) {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       file,
       args,
       { windowsHide: true, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024, encoding: 'utf8', env: childEnv() },
@@ -129,6 +129,11 @@ function run(file, args, { timeoutMs = 60000 } = {}) {
         });
       },
     );
+    // 长文字经标准输入交给命令行（参数写成 -），避开 Windows 命令行的长度上限。
+    if (child.stdin) {
+      child.stdin.on('error', () => {});
+      if (input !== undefined) child.stdin.end(input);
+    }
   });
 }
 
@@ -516,15 +521,42 @@ function cliFailure(kind, res, action) {
       'ElyMark 正以预览模式显示这个文件，预览里不能改。请用户切到编辑或源码模式（Ctrl+/，macOS 为 Cmd+/）后再试。',
     );
   }
+  if (/cannot export over an open file|has the target open/i.test(text)) {
+    return new BizError('TARGET_OPEN', '导出的目标文件正在 ElyOffice 里打开，ElyOffice 不会覆盖它。请换个文件名，或请用户先关掉那个文件。');
+  }
+  // 退出码 2 加「unknown command」：这台电脑上的 ElyOffice 还不认识这条命令（0.1.18 之前的版本）。
+  if (res.code === 2 && /unknown command/i.test(text)) return tooOld(action);
   if (res.timedOut) return new BizError('ELYOFFICE_TIMEOUT', `${APPS[kind].name} ${action}超时，请稍后再试。`);
   return new BizError('ELYOFFICE_CLI_FAILED', `${APPS[kind].name} ${action}失败：${text || `退出码 ${res.code}`}`);
 }
 
-async function cli(kind, args, action, timeoutMs = 60000) {
+// ElyOffice 0.1.18 起命令行才有追加段落（text append）和导出（export）。
+const MIN_EXTENDED_CLI = '0.1.18';
+
+function tooOld(action, version) {
+  const have = version ? `（这台电脑上是 ${version}）` : '';
+  return new BizError(
+    'ELYOFFICE_TOO_OLD',
+    `${action}需要 ElyOffice ${MIN_EXTENDED_CLI} 或更新版本${have}。请在「插件 → ElyOffice」设置页更新 ElyOffice 后再试。`,
+  );
+}
+
+// 版本已知且太旧时先拦下：旧版不认识 export，会把它当成要打开的文件名。Linux 读不到版本号时放行，
+// 由退出码 2 兜底。
+async function requireExtendedCli(action) {
+  const det = await detect();
+  if (det.version && cmpVersion(det.version, MIN_EXTENDED_CLI) < 0) throw tooOld(action, det.version);
+}
+
+async function cliRaw(kind, args, action, { timeoutMs = 60000, input } = {}) {
   const app = await requireApp(kind);
-  const res = await run(app.exe, [APPS[kind].verb, ...args], { timeoutMs });
+  const res = await run(app.exe, args, { timeoutMs, input });
   if (res.code !== 0) throw cliFailure(kind, res, action);
   return res.stdout;
+}
+
+async function cli(kind, args, action, timeoutMs = 60000) {
+  return cliRaw(kind, [APPS[kind].verb, ...args], action, { timeoutMs });
 }
 
 function countOccurrences(text, find) {
@@ -609,6 +641,116 @@ async function replaceText(file, replacements) {
   }
   const total = results.reduce((s, r) => s + r.replaced, 0);
   return { kind, app: APPS[kind].name, path: p, openedNow, totalReplaced: total, results };
+}
+
+// ───────────────────────── 追加段落（ElyOffice 0.1.18+） ─────────────────────────
+
+const APPEND_KINDS = ['word', 'markdown'];
+// 与 create_document 的段落样式一致；ElyDoc 命令行要英文样式名。
+const WORD_STYLES = { title: 'Title', heading1: 'Heading 1', heading2: 'Heading 2', heading3: 'Heading 3', body: '' };
+// 超过这个长度经标准输入传，避开 Windows 命令行约 32K 字符的上限。
+const ARGV_TEXT_LIMIT = 8000;
+
+/** 检查追加的内容与样式，返回 { text, style }（style 是 ElyDoc 的英文样式名，'' 表示正文）。 */
+function planAppend(kind, text, style) {
+  if (!APPEND_KINDS.includes(kind)) {
+    throw new BizError(
+      'UNSUPPORTED_FILE_TYPE',
+      kind === 'ppt'
+        ? 'PPT 不能追加段落：改已有文字用 replace_text；要加幻灯片请用户在 ElyShow 窗口里加。'
+        : 'append_text 只适用于 Word 和 Markdown 文件。',
+    );
+  }
+  if (typeof text !== 'string' || !text.replace(/[\r\n]/g, '').trim()) {
+    throw new BizError('INVALID_ARGS', 'text 要是非空的文字。');
+  }
+  const body = text.replace(/\r\n?/g, '\n');
+  if (body.length > MAX_TEXT_CHARS) throw new BizError('INVALID_ARGS', `一次最多追加 ${MAX_TEXT_CHARS} 个字符，请分几次追加。`);
+  if (style === undefined || style === null || style === '') return { text: body, style: '' };
+  if (kind === 'markdown') {
+    throw new BizError('INVALID_ARGS', 'Markdown 没有段落样式，标题请直接写在 text 里（如「## 小结」），不要传 style。');
+  }
+  if (typeof style !== 'string' || !style.trim()) throw new BizError('INVALID_ARGS', 'style 要是样式名，如 heading1 或 Heading 1。');
+  const key = style.trim();
+  const mapped = Object.prototype.hasOwnProperty.call(WORD_STYLES, key.toLowerCase()) ? WORD_STYLES[key.toLowerCase()] : key;
+  return { text: body, style: mapped };
+}
+
+async function appendText(file, text, style) {
+  const p0 = requireAbsoluteFile(file);
+  const plan = planAppend(kindOf(p0), text, style);
+  await requireExtendedCli('追加段落');
+  const { kind, path: p, openedNow } = await ensureOpen(p0, APPEND_KINDS);
+  const viaStdin = plan.text.length > ARGV_TEXT_LIMIT || plan.text === '-';
+  const args = ['text', 'append', p, viaStdin ? '-' : plan.text];
+  if (kind === 'word' && plan.style) args.push('--style', plan.style);
+  await cliRaw(kind, args, '追加段落', { input: viaStdin ? plan.text : undefined });
+  const result = { kind, app: APPS[kind].name, path: p, openedNow, appended: true, lines: plan.text.split('\n').length };
+  if (plan.style) result.style = plan.style;
+  return result;
+}
+
+// ───────────────────────── 导出（ElyOffice 0.1.18+） ─────────────────────────
+
+// 各应用命令行 export 支持的格式（ElyOffice 0.1.18 各应用 remote.rs 的 exports）。
+const EXPORT_FORMATS = {
+  word: ['pdf', 'docx', 'odt', 'rtf', 'txt', 'epub', 'md'],
+  excel: ['xlsx', 'ods', 'pdf', 'csv', 'tsv'],
+  ppt: ['pptx', 'odp', 'pdf'],
+  markdown: ['html', 'pdf', 'txt'],
+};
+
+/**
+ * 算出导出目标：target 给完整路径照用，只给文件名时放在原文件旁边；不给 target 时用原文件名换扩展名。
+ * 返回 { target, format }。
+ */
+function planExport(source, { target, format } = {}, platform = process.platform) {
+  const kind = kindOf(source);
+  const formats = EXPORT_FORMATS[kind];
+  if (!formats) throw new BizError('UNSUPPORTED_FILE_TYPE', `「${path.basename(source)}」不能导出：只有 Word、Excel、PPT、Markdown 文件可以导出。`);
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  let fmt = typeof format === 'string' && format.trim() ? format.trim().toLowerCase().replace(/^\./, '') : null;
+  if (fmt === 'markdown') fmt = 'md';
+  let out = null;
+  if (target !== undefined && target !== null && target !== '') {
+    if (typeof target !== 'string' || !target.trim()) throw new BizError('INVALID_PATH', 'target 要是导出文件的完整路径或文件名。');
+    const t = target.trim();
+    if (p.isAbsolute(t)) out = t;
+    else if (/[\\/]/.test(t)) throw new BizError('INVALID_PATH', `「${t}」不是完整路径。请给完整路径，或只给文件名（会放在原文件旁边）。`);
+    else out = p.join(p.dirname(source), t);
+    const ext = p.extname(out).slice(1).toLowerCase();
+    if (!ext) throw new BizError('INVALID_PATH', `target「${t}」要带扩展名，如 .pdf。`);
+    if (fmt && fmt !== ext) throw new BizError('INVALID_ARGS', `format「${fmt}」和 target 的扩展名「.${ext}」不一致。`);
+    fmt = ext;
+  }
+  if (!fmt) throw new BizError('INVALID_ARGS', '请给 format（如 pdf）或 target（导出文件的路径）。');
+  if (!formats.includes(fmt)) {
+    throw new BizError(
+      'UNSUPPORTED_FILE_TYPE',
+      `${APPS[kind].name} 不能导出为 .${fmt}，可选：${formats.map((f) => `.${f}`).join('、')}。`,
+    );
+  }
+  if (!out) out = p.join(p.dirname(source), `${p.basename(source, p.extname(source))}.${fmt}`);
+  return { kind, target: out, format: fmt };
+}
+
+async function exportDocument(file, options = {}) {
+  const p0 = requireAbsoluteFile(file);
+  const plan = planExport(p0, options);
+  if (samePath(plan.target, p0) || normalizePath(plan.target) === normalizePath(p0)) {
+    throw new BizError('INVALID_PATH', '导出文件不能就是原文件；要保存原文件请用 save_document。');
+  }
+  if (!exists(path.dirname(plan.target))) {
+    throw new BizError('INVALID_PATH', `文件夹「${path.dirname(plan.target)}」不存在。`);
+  }
+  if (exists(plan.target) && options.overwrite !== true) {
+    throw new BizError('FILE_EXISTS', `「${plan.target}」已经存在，没有覆盖。换个文件名，或在用户同意覆盖后传 overwrite: true。`);
+  }
+  await requireExtendedCli('导出');
+  const { kind, path: p, openedNow } = await ensureOpen(p0, [plan.kind]);
+  // 导出 PDF 要排版整份文档，大文件较慢；插件后台单次请求上限 120 秒。
+  const out = await cliRaw(kind, ['export', p, plan.target], '导出', { timeoutMs: 110000 });
+  return { kind, app: APPS[kind].name, path: p, openedNow, format: plan.format, exportedTo: parseSavedPath(out) || plan.target };
 }
 
 function requireAddress(address) {
@@ -1245,6 +1387,10 @@ const METHODS = {
   'doc/read': async (p) => readDocument(p && p.path),
   'doc/replace': async (p) => replaceText(p && p.path, p && p.replacements),
   'doc/save': async (p) => saveDocument(p && p.path),
+  'doc/append': async (p) => appendText(p && p.path, p && p.text, p && p.style),
+  'doc/export': async (p) => exportDocument(p && p.path, {
+    target: p && p.target, format: p && p.format, overwrite: Boolean(p && p.overwrite === true),
+  }),
   'cells/read': async (p) => readCells(p && p.path, p && p.addresses),
   'cells/write': async (p) => writeCells(p && p.path, p && p.cells),
   'cells/write-table': async (p) => writeTable(p && p.path, p && p.start, p && p.rows),
@@ -1316,5 +1462,9 @@ module.exports = {
   parseDocList,
   parseSavedPath,
   notRunning,
+  planAppend,
+  planExport,
+  cliFailure,
+  EXPORT_FORMATS,
   METHODS,
 };

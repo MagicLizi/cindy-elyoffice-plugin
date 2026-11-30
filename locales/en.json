@@ -12,6 +12,22 @@
         "/properties/path": { "description": "Absolute path of the file on this computer" }
       }
     },
+    "create_document": {
+      "description": "Create a new Word (.docx), Excel (.xlsx), PowerPoint (.pptx) or Markdown (.md) file on this computer and open it in ElyOffice, then keep reading and editing it with this plugin's other tools. A new file is written to disk; if a file with that name exists, FILE_EXISTS is returned and nothing is overwritten. Once open in ElyOffice, sheets and slides cannot be added (Word can only grow at the end with append_text), so give the structure up front: sheets lists every Excel sheet, paragraphs gives every Word paragraph, slides gives the text of each slide, and text is the Markdown source. For layout, colors or charts, make the file with another document tool first and pass its path as from: the plugin copies it to path and opens it (extensions must match). Returns the new path, opened (whether it is open in ElyOffice; see openError when false) and, for Excel, the sheet names in sheets.",
+      "parameters": {
+        "/properties/path": { "description": "Full path of the new file; its extension sets the type (.docx / .xlsx / .pptx / .md). A bare file name goes into the user's Documents folder. Use the user's location when they give one" },
+        "/properties/from": { "description": "Optional: absolute path of an existing file to copy, such as a formatted document just made with another tool. With from, do not pass sheets, paragraphs, slides or text" },
+        "/properties/sheets": { "description": "Excel only: every sheet name in order; defaults to just Sheet1. Fill them with write_table afterwards" },
+        "/properties/sheets/items": { "description": "Sheet name, at most 31 characters, without \\ / ? * [ ] :" },
+        "/properties/paragraphs": { "description": "Word only: every paragraph in order. Afterwards replace_text edits existing text and append_text adds paragraphs at the end" },
+        "/properties/slides": { "description": "PowerPoint only: each slide in order. The first is the cover (centered title and subtitle); the rest have a title and body. Afterwards only existing text can be changed with replace_text; slides cannot be added" },
+        "/properties/slides/items/properties/title": { "description": "Slide title, on one line" },
+        "/properties/slides/items/properties/text": { "description": "Subtitle of the cover, or body of a content slide; use line breaks for separate lines" },
+        "/properties/text": { "description": "Markdown only: the initial Markdown source" },
+        "/properties/open": { "description": "Defaults to true; false only creates the file without opening it" },
+        "/properties/newWindow": { "description": "true opens it in a new window (ElyMark ignores this). Pass only when the user asks for a new window" }
+      }
+    },
     "read_document": {
       "description": "Read the body text of a Word document or the text of each PowerPoint slide (use read_cells for Excel). If the file is not open yet, it is opened in ElyOffice first and its window appears. Word returns text (one paragraph per line); PowerPoint returns slides (one entry per slide). Footnotes, comments, text boxes, deleted tracked changes and speaker notes are not included; truncated is true when the text exceeds 200,000 characters.",
       "parameters": {
@@ -19,7 +35,7 @@
       }
     },
     "replace_text": {
-      "description": "Replace text in a Word or PowerPoint file open in ElyOffice. Changes appear in the user's window immediately, and each replacement can be undone with Ctrl+Z in ElyOffice. Matching is exact, case-sensitive and within one paragraph, and every match is replaced; the file is opened first if needed. It changes text only, not formatting, paragraphs or slides. Returns replaced for each item (0 means not found) and saved (whether the file was saved, which follows the user's \"Save automatically after AI edits\" setting; when saved is false, remind the user to check and save).",
+      "description": "Replace text in a Word or PowerPoint file open in ElyOffice. Changes appear in the user's window immediately, and each replacement can be undone with Ctrl+Z in ElyOffice. Matching is exact, case-sensitive and within one paragraph, and every match is replaced; the file is opened first if needed. It changes text only, not formatting or slides; to add paragraphs at the end of a Word document use append_text. Returns replaced for each item (0 means not found) and saved (whether the file was saved, which follows the user's \"Save automatically after AI edits\" setting; when saved is false, remind the user to check and save).",
       "parameters": {
         "/properties/path": { "description": "Absolute path of the Word or PowerPoint file on this computer" },
         "/properties/replacements": { "description": "Replacements applied in order, at most 50 at a time" },
@@ -44,10 +60,37 @@
         "/properties/cells/items/properties/value": { "description": "Content to write: text, a number, or a formula starting with = (such as =B2-B3)" }
       }
     },
+    "write_table": {
+      "description": "Write a 2-D array row by row into an Excel workbook open in ElyTable, starting at a top-left cell; good for filling a header and many data rows at once. Changes appear and recalculate immediately, and each cell can be undone with Ctrl+Z in ElyTable; the file is opened first if needed. At most 500 cells per call; for more, call again with another start. Writes only into existing sheets. Returns the written range, the number of cells written, each formula's result in formulas, the failing formulas in formulaErrors (such as #NAME? or Err:502, which you should check and fix), and saved (whether the file was saved, which follows the user's \"Save automatically after AI edits\" setting; when saved is false, remind the user to check and save).",
+      "parameters": {
+        "/properties/path": { "description": "Absolute path of the Excel file on this computer" },
+        "/properties/start": { "description": "Top-left cell including the sheet name, such as Budget!A1" },
+        "/properties/rows": { "description": "Values arranged by row" },
+        "/properties/rows/items": { "description": "One row of values, starting at the column of start" },
+        "/properties/rows/items/items": { "description": "Text, a number, TRUE/FALSE, or a formula starting with = (use addresses as they will be after writing, such as =SUM(B2:B10)); null leaves that cell as it is" }
+      }
+    },
     "save_document": {
       "description": "Save a file open in ElyOffice in its original format. Call it only when the user explicitly asks to save. If another program changed the file after it was opened, ElyOffice does not overwrite it and DISK_CHANGED is returned.",
       "parameters": {
         "/properties/path": { "description": "Absolute path of the file to save on this computer" }
+      }
+    },
+    "append_text": {
+      "description": "Add text to the end of a Word or Markdown file open in ElyOffice. The change appears in the user's window immediately, and the whole addition is undone with one Ctrl+Z in ElyOffice. In Word, each line of text becomes a new paragraph, and style can make them headings; in Markdown, the text is added on a new line at the end (write headings with Markdown syntax). The file is opened first if needed. Needs ElyOffice 0.1.18 or later; older versions return ELYOFFICE_TOO_OLD. Not for PowerPoint. Returns lines (how many lines were added) and saved (whether the file was saved, which follows the user's \"Save automatically after AI edits\" setting; when saved is false, remind the user to check and save).",
+      "parameters": {
+        "/properties/path": { "description": "Absolute path of the Word or Markdown file on this computer" },
+        "/properties/text": { "description": "Text to add; in Word each line becomes a paragraph" },
+        "/properties/style": { "description": "Word only: paragraph style for this addition: title, heading1, heading2, heading3, body, or an English ElyDoc style name such as Heading 4 or List Bullet. Omit for body text; do not pass for Markdown" }
+      }
+    },
+    "export_document": {
+      "description": "Save a copy of a Word, Excel, PowerPoint or Markdown file in another format with ElyOffice, for example as PDF. The original file and window stay as they are; the copy holds what the window shows now, unsaved changes included. Formats: Word pdf, docx, odt, rtf, txt, epub, md; Excel xlsx, ods, pdf, csv, tsv (csv and tsv hold the current sheet); PowerPoint pptx, odp, pdf; Markdown html, pdf, txt. The file is opened first if needed. If the target exists, FILE_EXISTS is returned and nothing is overwritten unless overwrite is passed after the user agrees. Needs ElyOffice 0.1.18 or later; older versions return ELYOFFICE_TOO_OLD. Returns exportedTo (full path of the exported file).",
+      "parameters": {
+        "/properties/path": { "description": "Absolute path of the Word, Excel, PowerPoint or Markdown file to export on this computer" },
+        "/properties/format": { "description": "Export format (extension) such as pdf, docx or csv; with format alone the copy goes next to the original under the same name" },
+        "/properties/target": { "description": "Full path of the exported file, or just a file name (placed next to the original); its extension sets the format. Pass only when the user names a place or file name" },
+        "/properties/overwrite": { "description": "true replaces an existing target file. Pass only when the user explicitly agrees to overwrite" }
       }
     }
   },

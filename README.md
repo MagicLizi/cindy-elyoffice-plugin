@@ -19,6 +19,8 @@ This needs a Cindy version that supports plugin file openers (`fileOpener`). Old
 - "Replace the date on every slide with 2026."
 - "Create a November budget in ElyOffice with Overview, Budget and Transactions sheets, and fill in sample data."
 - "Write meeting minutes as a Word document and open it in ElyOffice."
+- "Add a Next steps heading and three action items to the end of this document."
+- "Export this report as a PDF."
 - "Copy the spreadsheet you just made to my desktop and open it in ElyOffice so I can keep editing."
 
 You don't have to mention ElyOffice. Whenever you ask Cindy to make or edit a Word, Excel, PowerPoint or Markdown document, such as "make a spreadsheet of this month's spending", it uses ElyOffice by default and opens the result for you. When the document needs formatting that ElyOffice doesn't yet expose to AI, Cindy creates the file with another tool first and then opens it in ElyOffice.
@@ -52,15 +54,17 @@ ElyOffice installs its apps (about 1 GB) and starts its document engines at logi
 | `replace_text` | Replaces text in Word, PowerPoint or Markdown (Markdown matches can span lines) |
 | `read_cells` / `write_cells` | Reads or writes Excel cells or ranges, including formulas |
 | `write_table` | Fills a block of rows from one starting cell and reports formula results |
+| `append_text` | Adds paragraphs (optionally as headings) to the end of a Word document, or text to the end of a Markdown file (ElyOffice 0.1.18+) |
+| `export_document` | Saves a copy as PDF or another format (Word, Excel, PowerPoint, Markdown), never overwriting without your consent (ElyOffice 0.1.18+) |
 | `save_document` | Saves the file, only when you ask |
 
 The AI workflow, saving rules and error handling are in the bundled manual (`manual/guide`).
 
-**Limits.** ElyOffice itself can do nearly everything in its windows, but the command line it offers to other programs only reads and writes text and cells and saves; the plugin uses all of that. So once a document is open, the AI can change only text and cells. Formatting and adding or removing paragraphs, sheets, rows or slides are things ElyOffice can do but does not yet expose to the AI; you can still do them in the window. The AI also cannot read footnotes, comments, text boxes or speaker notes. That is why sheets, paragraphs and slides are set when a document is created. For a document that needs layout and styling, make it with another tool first and let the plugin copy it into ElyOffice. PDFs are view-only. The plugin works only on files that are on the computer where it runs.
+**Limits.** ElyOffice itself can do nearly everything in its windows. The plugin works through ElyOffice's command line and currently uses it to read and write text and cells, add paragraphs at the end of Word and Markdown files, export copies and save. So once a document is open, the AI can change text and cells and add to the end of a Word or Markdown file. Formatting, inserting or removing paragraphs in the middle, and adding or removing sheets, rows or slides are things ElyOffice can do but the plugin does not yet expose to the AI; you can still do them in the window. The AI also cannot read footnotes, comments, text boxes or speaker notes. That is why sheets and slides are set when a document is created. For a document that needs layout and styling, make it with another tool first and let the plugin copy it into ElyOffice. PDFs are view-only. The plugin works only on files that are on the computer where it runs.
 
 ## Permissions
 
-- **Runs local programs** (Node worker): detects ElyOffice, runs its installer, runs its `ely-doc` / `ely-table` / `ely-show` / `ely-mark` command line, and creates new files where you or the AI choose (never over an existing file).
+- **Runs local programs** (Node worker): detects ElyOffice, runs its installer, runs its `ely-doc` / `ely-table` / `ely-show` / `ely-mark` command line, creates new files and exported copies where you or the AI choose (never over an existing file unless you agree to replace it).
 - **Network**: `github.com` and GitHub's release download hosts, to check versions and download ElyOffice; `api.github.com`, only on older Cindy versions, to read the installer size.
 - **Notifications**: tells you when the installation finishes.
 
