@@ -1,0 +1,8 @@
+{
+  "upstreamRepo": "ely-open-source/elyoffice",
+  "lastHandledTag": "v0.1.17",
+  "lastHandledPublishedAt": null,
+  "lastPluginVersion": "0.3.5",
+  "lastDecision": "baseline",
+  "notes": "Initial baseline aligned with ElyOffice v0.1.17 (plugin v0.3.5)."
+}
